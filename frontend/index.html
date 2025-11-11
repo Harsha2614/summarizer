@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>🎤 Meeting Summarizer (MySQL Version)</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+
+  <body>
+    <div class="card">
+      <h2>🎤 Meeting Summarizer (MySQL)</h2>
+      <p>Upload an audio file (MP3/WAV) to get a transcript and summary.</p>
+
+      <input id="file" type="file" accept="audio/*" />
+      <button id="upload">Upload & Process</button>
+      <!-- Result area -->
+      <div id="result"></div>
+
+      <hr />
+      <h3>📚 Past Meetings (from MySQL)</h3>
+      <ul id="meetingList">
+        <li>Loading meetings...</li>
+      </ul>
+    </div>
+
+<script>
+  const uploadButton = document.getElementById("upload");
+  const fileInput = document.getElementById("file");
+  const resultDiv = document.getElementById("result");
+  const statusText = document.getElementById("status");
+
+  uploadButton.onclick = async () => {
+    const file = fileInput.files[0];
+    if (!file) {
+      alert("Please choose an audio file first.");
+      return;
+    }
+
+    resultDiv.innerHTML = "";
+    statusText.textContent = "Processing audio... please wait ⏳";
+    uploadButton.disabled = true;
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const startTime = Date.now();
+
+    try {
+      const response = await fetch("http://127.0.0.1:8000/upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`Server Error (${response.status}): ${errText}`);
+      }
+
+      const data = await response.json();
+      const endTime = Date.now();
+      const totalTime = ((endTime - startTime) / 1000).toFixed(1);
+
+      uploadButton.disabled = false;
+      statusText.textContent = "✅ Processing complete!";
+
+      // ✅ Display directly on page
+      resultDiv.innerHTML = `
+        <h3>📝 Transcript</h3>
+        <pre>${data.transcript}</pre>
+        <h3>📋 Summary</h3>
+        <pre>${data.summary}</pre>
+        <p style="text-align:center; color:gray;">⏱️ Processed in ${totalTime} seconds</p>
+      `;
+
+      resultDiv.scrollIntoView({ behavior: "smooth" });
+
+      // Refresh the past meetings list after showing the result
+      loadMeetings();
+    } catch (err) {
+      console.error("Error:", err);
+      uploadButton.disabled = false;
+      statusText.textContent = "❌ Failed to process audio.";
+      resultDiv.innerHTML = `<p style="color:red;">❌ Error: ${err.message}</p>`;
+    }
+  };
+
+  async function loadMeetings() {
+    try {
+      const res = await fetch("http://127.0.0.1:8000/list");
+      const data = await res.json();
+      const listEl = document.getElementById("meetingList");
+      listEl.innerHTML = "";
+
+      if (!data.meetings?.length) {
+        listEl.innerHTML = "<li>No past meetings found.</li>";
+        return;
+      }
+
+      data.meetings.forEach((m) => {
+        const filename = m.original_filename || "Unnamed File";
+        const uploadedTime = new Date(m.uploaded_at).toLocaleString();
+
+        const li = document.createElement("li");
+        li.innerHTML = `
+          <span><strong>${filename}</strong> — ${uploadedTime}</span>
+          <button onclick="viewSummary('${m.id}')">View Summary</button>
+        `;
+        listEl.appendChild(li);
+      });
+    } catch (err) {
+      console.error("Error loading meetings:", err);
+    }
+  }
+
+  async function viewSummary(id) {
+    try {
+      const res = await fetch(`http://127.0.0.1:8000/summary/${id}`);
+      const data = await res.json();
+      resultDiv.innerHTML = `
+        <h3>📋 Summary for Meeting</h3>
+        <pre>${data.summary}</pre>
+        <h3>📝 Transcript</h3>
+        <pre>${data.transcript || "Transcript not available."}</pre>
+      `;
+      resultDiv.scrollIntoView({ behavior: "smooth" });
+    } catch (err) {
+      console.error(err);
+      resultDiv.innerHTML = `<p style="color:red;">❌ Failed to load summary.</p>`;
+    }
+  }
+
+  loadMeetings();
+</script>
+
+
+
+
+
+  </body>
+</html>
