@@ -20,7 +20,8 @@ pip install -r backend/requirements.txt
 
 3. Run the backend:
 ```bash
-uvicorn backend.app:app --reload --host 0.0.0.0 --port 8000
+cd backend
+uvicorn app:app --reload --host 0.0.0.0 --port 8000
 ```
 
 4. Open `frontend/index.html` in your browser (or serve it with a static server), choose an audio file and click **Upload & Process**.
